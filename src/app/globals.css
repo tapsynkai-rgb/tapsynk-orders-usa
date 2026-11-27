@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+:root {
+  --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  color: #101828;
+  background: #f8fafc;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+body { min-height: 100dvh; }
+::selection { color: white; background: #4934ad; }
