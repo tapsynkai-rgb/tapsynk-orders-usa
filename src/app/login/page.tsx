@@ -21,7 +21,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9">
         <div className="flex items-center gap-2.5 text-sm font-bold text-slate-700">
           <span className="grid size-9 place-items-center rounded-lg bg-[#4934ad] text-white"><PackageCheck aria-hidden="true" size={19} /></span>
-          TapSynk India
+          TapSynk USA
         </div>
         <h1 className="mt-5 text-3xl font-bold tracking-tight text-slate-900">Orders staff sign-in</h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">Use your TapSynk fulfillment account to open the order queue.</p>

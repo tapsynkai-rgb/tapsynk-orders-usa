@@ -216,7 +216,7 @@ export function OrdersDashboard({ today, initialOrders, canSave, siteUrl, signOu
                 </button>
               ))}
             </div>
-            <span className={ui.timezone}>India Standard Time</span>
+            <span className={ui.timezone}>Pacific Time</span>
           </div>
           {range === "custom" && (
             <div className={ui.customRange}>
@@ -350,15 +350,18 @@ export function OrdersDashboard({ today, initialOrders, canSave, siteUrl, signOu
                         </td>
                         <td>
                           {card ? (
-                            <button type="button" className={ui.thumbnail} onClick={() => open(order)}
-                              aria-label={"Preview card for " + card.name}>
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={svgUrl(cardSvg(card, "front"))} width="86" height="54" alt="" />
-                            </button>
+                            <div>
+                              <button type="button" className={ui.thumbnail} onClick={() => open(order)}
+                                aria-label={"Preview card for " + card.name}>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={svgUrl(cardSvg(card, "front"))} width="86" height="54" alt="" />
+                              </button>
+                              {card.submittedPrint && <span className={ui.secondary}>Customer design</span>}
+                            </div>
                           ) : <span className={ui.secondary}>{order.cards.length ? order.cards.length + " profiles" : "No card yet"}</span>}
                         </td>
                         <td>
-                          {card ? (
+                          {card?.profileUrl ? (
                             <>
                               <code className={ui.profileUrl} title={card.profileUrl}>{card.profileUrl}</code>
                               <div className={ui.rowControls}>

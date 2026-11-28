@@ -7,7 +7,7 @@ import {
   ArrowUpRight, Check, Copy, CreditCard, Download, Layers, Nfc, Printer, QrCode, Truck, X,
 } from "lucide-react";
 import { CARRIERS, STATUS_LABELS, countryName, orderStatusPatch, shippingLabel, type Order, type OrderPatch } from "./orders";
-import { CARD_HEIGHT, CARD_WIDTH, cardSvg, downloadQr, loadCardLogo, printFilename, printPng, qrVector, saveFile, svgUrl, type Side } from "./print-assets";
+import { CARD_HEIGHT, CARD_WIDTH, cardSvg, downloadQr, loadCardImage, printFilename, printPng, qrVector, saveFile, svgUrl, type Side } from "./print-assets";
 import ui from "./orders.module.css";
 
 type Props = {
@@ -22,6 +22,24 @@ type Props = {
   children: ReactNode;
 };
 
+function usePrintImage(url?: string | null) {
+  const [asset, setAsset] = useState<{ url: string; image?: string }>();
+  useEffect(() => {
+    if (!url) return;
+    let current = true;
+    loadCardImage(url).then(
+      (image) => { if (current) setAsset({ url, image }); },
+      () => { if (current) setAsset({ url }); },
+    );
+    return () => { current = false; };
+  }, [url]);
+  return {
+    image: asset && asset.url === url ? asset.image : undefined,
+    loading: Boolean(url && asset?.url !== url),
+    failed: Boolean(url && asset?.url === url && !asset.image),
+  };
+}
+
 export function OrderInspector({ order, initialSection, copied, copy, close, notify, saving, onSave, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -34,7 +52,6 @@ export function OrderInspector({ order, initialSection, copied, copy, close, not
   const [format, setFormat] = useState<"png" | "svg">("png");
   const [zoom, setZoom] = useState<Side | null>(null);
   const [exporting, setExporting] = useState<Side | null>(null);
-  const [logo, setLogo] = useState<{ url: string; image?: string }>();
   const [trackingNumber, setTrackingNumber] = useState(order.trackingNumber);
   const [carrier, setCarrier] = useState(order.carrier);
   const [notes, setNotes] = useState(order.notes);
@@ -42,7 +59,16 @@ export function OrderInspector({ order, initialSection, copied, copy, close, not
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const [cardId, setCardId] = useState(order.cards[0]?.id ?? "");
   const card = order.cards.find((entry) => entry.id === cardId) ?? order.cards[0];
-  const logoUrl = card?.cardDesign.logoUrl;
+  const submitted = card?.submittedPrint;
+  const logo = usePrintImage(submitted ? submitted.logo?.url : card?.cardDesign.logoUrl);
+  const photo = usePrintImage(submitted?.photo?.url);
+  const images = { logo: logo.image, photo: photo.image };
+  const loading = logo.loading || photo.loading;
+  const failed = logo.failed || photo.failed
+    || Boolean(submitted?.logo && !submitted.logo.url)
+    || Boolean(submitted?.photo && !submitted.photo.url);
+  const canPrint = Boolean(card) && !loading && !failed;
+  const sides: Side[] = card?.profileUrl ? ["front", "back"] : ["front"];
   const checksLocked = saving || ["shipped", "delivered", "cancelled"].includes(order.status);
 
   useEffect(() => {
@@ -66,26 +92,10 @@ export function OrderInspector({ order, initialSection, copied, copy, close, not
     };
   }, [initialSection]);
 
-  useEffect(() => {
-    let current = true;
-    if (logoUrl) {
-      loadCardLogo(logoUrl).then(
-        (image) => { if (current) setLogo({ url: logoUrl, image }); },
-        () => { if (current) setLogo({ url: logoUrl }); },
-      );
-    }
-    return () => { current = false; };
-  }, [logoUrl]);
-
-  const logoImage = logoUrl && logo?.url === logoUrl ? logo.image : undefined;
-  const logoLoading = Boolean(logoUrl && logo?.url !== logoUrl);
-  const logoFailed = Boolean(logoUrl && logo?.url === logoUrl && !logoImage);
-  const canPrint = Boolean(card) && !logoLoading && !logoFailed;
-
   const address = order.shippingAddress;
   const canMarkShipped = order.status !== "cancelled" && order.status !== "delivered";
   const trackingFields = { trackingNumber: trackingNumber.trim(), carrier };
-  const nfcCode = card ? svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">' +
+  const nfcCode = card?.profileUrl ? svgUrl('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">' +
     qrVector(card.profileUrl) + "</svg>") : "";
 
   function checkedPrinted(checked: boolean) {
@@ -106,7 +116,7 @@ export function OrderInspector({ order, initialSection, copied, copy, close, not
     if (!card) return;
     setExporting(side);
     try {
-      const artwork = cardSvg(card, side, { bleed: true, logo: logoImage });
+      const artwork = cardSvg(card, side, { bleed: true, ...images });
       const filename = printFilename(order.orderNumber, card) + "-" + side + "." + format;
       if (format === "svg") saveFile(artwork, filename, "image/svg+xml;charset=utf-8");
       else saveFile(await printPng(artwork), filename);
@@ -115,6 +125,17 @@ export function OrderInspector({ order, initialSection, copied, copy, close, not
       notify("The print file could not be generated. Try again.", true);
     } finally {
       setExporting(null);
+    }
+  }
+
+  function downloadOriginal(data: string, label: string) {
+    try {
+      const [header, encoded] = data.split(",");
+      const type = header.slice(5, header.indexOf(";"));
+      const file = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
+      saveFile(file, order.orderNumber + "-" + label + "." + type.split("/")[1], type);
+    } catch {
+      notify("The original image could not be downloaded.", true);
     }
   }
 
@@ -204,13 +225,13 @@ export function OrderInspector({ order, initialSection, copied, copy, close, not
             </div>
 
             <div className={ui.cardPair} data-zoom={Boolean(zoom)}>
-              {(["front", "back"] as const).filter((side) => !zoom || side === zoom).map((side) => (
+              {sides.filter((side) => !zoom || side === zoom).map((side) => (
                 <figure key={side}>
                   <button type="button" aria-pressed={zoom === side}
                     aria-label={zoom ? "Show front and back" : "Enlarge " + side}
                     onClick={() => setZoom(zoom ? null : side)}>
                     <img alt={card.name + " card " + side}
-                      src={svgUrl(cardSvg(card, side, { bleed: guides, guides, logo: logoImage }))} />
+                      src={svgUrl(cardSvg(card, side, { bleed: guides, guides, ...images }))} />
                   </button>
                   <figcaption>{side === "front" ? "Front" : "Back"}</figcaption>
                 </figure>
@@ -223,11 +244,25 @@ export function OrderInspector({ order, initialSection, copied, copy, close, not
               <div><dt>Name</dt><dd>{card.name}</dd></div>
               <div><dt>Role</dt><dd>{card.role || "—"}</dd></div>
               <div><dt>Company</dt><dd>{card.company || "—"}</dd></div>
-              <div><dt>Logo</dt><dd>{logoLoading ? "Loading…" : logoFailed ? "Unavailable" : logoImage ? "Customer logo" : "Customer initials"}</dd></div>
+              <div><dt>Design</dt><dd>{submitted ? "Customer submitted" : "Standard card"}</dd></div>
             </dl>
 
             {order.planType === "team" && <p className={ui.fieldHelp}>These files are for the selected profile. Confirm the {order.quantity} cards included in the order before printing.</p>}
-            {logoFailed && <p className={ui.fieldError} role="alert">The customer logo is unavailable. Restore the logo before exporting the print files.</p>}
+            {submitted && (submitted.photo || submitted.logo) && (
+              <div>
+                <h4>Original customer uploads</h4>
+                <div className={ui.drawerActions}>
+                  {([{ name: "profile photo", file: "photo", src: photo.image }, { name: "company logo", file: "logo", src: logo.image }]).map(({ name, file, src }) => src && (
+                    <button key={file} type="button" className={ui.outline} onClick={() => downloadOriginal(src, file)}>
+                      <img src={src} alt="" width="32" height="32" style={{ borderRadius: 4, objectFit: "contain" }} />
+                      <Download size={15} /> Download {name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {loading && <p className={ui.fieldHelp} role="status">Loading artwork files…</p>}
+            {failed && <p className={ui.fieldError} role="alert">An artwork file could not be loaded. Refresh the orders page before exporting.</p>}
             <div className={ui.assetControls}>
               <label className={ui.formatControl}>File format
                 <select value={format} onChange={(event) => setFormat(event.target.value as "png" | "svg")}>
@@ -239,9 +274,9 @@ export function OrderInspector({ order, initialSection, copied, copy, close, not
                 <button className={ui.outline} type="button" disabled={!canPrint || Boolean(exporting)} onClick={() => void exportSide("front")}>
                   <Download size={15} /> {exporting === "front" ? "Preparing front…" : "Download Print-Ready Front"}
                 </button>
-                <button className={ui.outline} type="button" disabled={!canPrint || Boolean(exporting)} onClick={() => void exportSide("back")}>
+                {card.profileUrl && <button className={ui.outline} type="button" disabled={!canPrint || Boolean(exporting)} onClick={() => void exportSide("back")}>
                   <Download size={15} /> {exporting === "back" ? "Preparing back…" : card.cardDesign.showQrOnBack ? "Download Back + QR" : "Download Back"}
-                </button>
+                </button>}
                 <button className={ui.outline} type="button" disabled={!canPrint || !portalTarget} onClick={() => void print()}>
                   <Printer size={15} /> Print Card Sheet
                 </button>
@@ -256,7 +291,7 @@ export function OrderInspector({ order, initialSection, copied, copy, close, not
               <span className={ui.sectionIcon}><Nfc size={18} /></span>
               <div><h3>NFC Programming &amp; Profile Link</h3><p>Use the same URL for the chip and backup QR code.</p></div>
             </div>
-            {!card ? <p className={ui.fieldHelp}>The NFC URL will appear when a profile is available.</p> : <>
+            {!card?.profileUrl ? <p className={ui.fieldHelp}>The NFC URL will appear when a profile is available.</p> : <>
             <label className={ui.stackLabel}>NFC target URL
               <input readOnly className={ui.monoInput} value={card.profileUrl} onFocus={(event) => event.currentTarget.select()} />
             </label>
@@ -278,7 +313,7 @@ export function OrderInspector({ order, initialSection, copied, copy, close, not
             </>}
             <div className={ui.checklist}>
               <label><input type="checkbox" checked={order.cardPrinted} disabled={checksLocked || !card} onChange={(event) => checkedPrinted(event.target.checked)} /> {order.planType === "team" ? "All Cards Printed" : "Card Printed"}</label>
-              <label><input type="checkbox" checked={order.nfcEncoded} disabled={!order.cardPrinted || checksLocked || !card} onChange={(event) => checkedEncoded(event.target.checked)} /> {order.planType === "team" ? "All NFC Chips Written & Verified" : "NFC Chip Written & Verified"}</label>
+              <label><input type="checkbox" checked={order.nfcEncoded} disabled={!order.cardPrinted || checksLocked || !card?.profileUrl} onChange={(event) => checkedEncoded(event.target.checked)} /> {order.planType === "team" ? "All NFC Chips Written & Verified" : "NFC Chip Written & Verified"}</label>
             </div>
           </section>
 
@@ -332,8 +367,8 @@ export function OrderInspector({ order, initialSection, copied, copy, close, not
       </dialog>
       {portalTarget && card && createPortal(
         <div className={ui.printSheet} ref={printSheet} aria-hidden="true">
-          {(["front", "back"] as const).map((side) => (
-            <img key={side} src={svgUrl(cardSvg(card, side, { logo: logoImage }))} alt=""
+          {sides.map((side) => (
+            <img key={side} src={svgUrl(cardSvg(card, side, images))} alt=""
               style={{ width: CARD_WIDTH + "mm", height: CARD_HEIGHT + "mm" }} />
           ))}
         </div>, portalTarget,

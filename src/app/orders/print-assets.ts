@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { renderPrintFront } from "@/lib/print-design";
 import { initials, type OrderCard } from "./orders";
 
 export const CARD_WIDTH = 85.6;
@@ -45,8 +46,11 @@ export function svgUrl(svg: string) {
 export function cardSvg(
   order: OrderCard,
   side: Side,
-  { bleed = false, guides = false, logo }: { bleed?: boolean; guides?: boolean; logo?: string } = {},
+  { bleed = false, guides = false, logo, photo }: { bleed?: boolean; guides?: boolean; logo?: string; photo?: string } = {},
 ) {
+  if (side === "front" && order.submittedPrint) {
+    return renderPrintFront(order.submittedPrint.design, { bleed, guides, logo, photo });
+  }
   const design = order.cardDesign;
   const background = colour(design.backgroundColor, "#141629");
   const text = colour(design.textColor, "#FFFFFF");
@@ -85,17 +89,17 @@ export function cardSvg(
     '" fill="' + background + '"/>' + art + face + guideMarks + "</svg>";
 }
 
-export async function loadCardLogo(url: string) {
+export async function loadCardImage(url: string) {
   const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
-  if (!response.ok) throw new Error("Logo could not be loaded.");
+  if (!response.ok) throw new Error("Image could not be loaded.");
   const blob = await response.blob();
   if (!/^image\/(?:png|jpeg|webp)$/.test(blob.type) || blob.size > 2_000_000) {
-    throw new Error("Logo must be a PNG, JPEG, or WebP under 2 MB.");
+    throw new Error("Image must be a PNG, JPEG, or WebP under 2 MB.");
   }
   return await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Logo could not be read."));
+    reader.onerror = () => reject(new Error("Image could not be read."));
     reader.readAsDataURL(blob);
   });
 }

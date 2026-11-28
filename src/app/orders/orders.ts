@@ -1,3 +1,5 @@
+import type { PrintDesign } from "@/lib/print-design";
+
 export type Status = "new" | "printing" | "encoded" | "shipped" | "delivered" | "cancelled";
 export type PlanType = "virtual" | "ai" | "team";
 export type Currency = string;
@@ -42,6 +44,11 @@ export interface OrderCard {
   published: boolean;
   profileSlug: string;
   profileUrl: string;
+  submittedPrint?: {
+    design: PrintDesign;
+    photo: { url: string | null } | null;
+    logo: { url: string | null } | null;
+  };
   cardDesign: {
     template: "classic" | "stripe" | "frame";
     backgroundColor: string;
@@ -53,7 +60,7 @@ export interface OrderCard {
   };
 }
 
-export const TIME_ZONE = "Asia/Kolkata";
+export const TIME_ZONE = "America/Los_Angeles";
 export const STATUS_LABELS = {
   new: "New",
   printing: "Printing",
@@ -86,10 +93,10 @@ export type DateRange = (typeof DATE_OPTIONS)[number]["id"];
 const dayFormat = new Intl.DateTimeFormat("en-CA", {
   timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
 });
-const timeFormat = new Intl.DateTimeFormat("en-IN", {
+const timeFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit", hour12: true,
 });
-const shortDate = new Intl.DateTimeFormat("en-IN", {
+const shortDate = new Intl.DateTimeFormat("en-US", {
   timeZone: TIME_ZONE, day: "numeric", month: "short",
 });
 

@@ -13,13 +13,13 @@ export const env = {
 };
 
 export const ordersCookieOptions = {
-  name: "tapsynk-orders-auth",
+  name: "tapsynk-orders-usa-auth",
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
   sameSite: "lax" as const,
   path: "/",
 };
-export const TAPSYNK_PROFILE_TABLE = process.env.TAPSYNK_PROFILE_TABLE === "profiles" ? "profiles" : "tapsynk_profiles";
+export const TAPSYNK_PROFILE_TABLE = process.env.TAPSYNK_PROFILE_TABLE === "tapsynk_profiles" ? "tapsynk_profiles" : "profiles";
 
 export function publicProfileOrigin() {
   const site = new URL(required("TAPSYNK_CARD_PROFILE_ORIGIN"));

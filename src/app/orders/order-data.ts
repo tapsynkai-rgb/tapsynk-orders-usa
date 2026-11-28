@@ -2,6 +2,7 @@ import "server-only";
 import { publicProfileOrigin, TAPSYNK_PROFILE_TABLE } from "@/lib/env";
 import { loadListRows } from "@/lib/list-data";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { palettes, parseDesign, printBucket, submissionFields, type PrintSubmission } from "@/lib/print-design";
 import type { Order, OrderCard, Status } from "./orders";
 
 export type SavedFulfillment = {
@@ -76,7 +77,7 @@ export async function loadOrders() {
   const personalIds = [...new Set(rows.filter((row) => !row.company_id).map((row) => row.user_id))];
   const companyIds = [...new Set(rows.flatMap((row) => row.company_id ? [row.company_id] : []))];
   const cardFields = "id,user_id,company_id,slug,full_name,company,job_title,accent,logo_url,email,published";
-  const [buyers, personal, employee, teams, notes] = await Promise.all([
+  const [buyers, personal, employee, teams, notes, submissions] = await Promise.all([
     inBatches<Buyer>(userIds, (ids) => loadListRows((from, to) =>
       db.from(TAPSYNK_PROFILE_TABLE).select("id,full_name,email").in("id", ids).order("id").range(from, to))).catch(() => []),
     inBatches<CardRow>(personalIds, (ids) => loadListRows((from, to) =>
@@ -87,7 +88,21 @@ export async function loadOrders() {
       db.from("companies").select("id,name").in("id", ids).order("id").range(from, to))),
     !canSave ? Promise.resolve([]) : inBatches<Note>(rows.map((row) => row.id), (ids) => loadListRows((from, to) =>
       db.from("order_fulfillment_notes").select("order_id,notes").in("order_id", ids).order("order_id").range(from, to))),
+    inBatches<PrintSubmission>(rows.filter((row) => !row.company_id).map((row) => row.id), (ids) =>
+      loadListRows(async (from, to) => {
+        const result = await db.from("order_print_submissions").select(submissionFields).in("order_id", ids)
+          .order("order_id").range(from, to);
+        return ["PGRST205", "42P01"].includes(result.error?.code ?? "") ? { data: [], error: null } : result;
+      })),
   ]);
+  const assetPaths = [...new Set(submissions.flatMap((row) => [row.photo_path, row.logo_path]
+    .filter((path): path is string => Boolean(path))))];
+  const signed = await inBatches(assetPaths, async (paths) => {
+    const { data } = await db.storage.from(printBucket).createSignedUrls(paths, 3600);
+    return data ?? [];
+  });
+  const assetUrls = new Map(signed.map((asset) => [asset.path, asset.signedUrl]));
+  const submissionByOrder = new Map(submissions.map((row) => [row.order_id, row]));
   const noteByOrder = new Map(notes.map((note) => [note.order_id, note.notes]));
   const buyerById = new Map(buyers.map((buyer) => [buyer.id, buyer]));
   const personalById = new Map(personal.map((card) => [card.user_id, card]));
@@ -104,17 +119,38 @@ export async function loadOrders() {
     const buyer = buyerById.get(row.user_id);
     const personalCard = personalById.get(row.user_id);
     const shipping = row.shipping_address;
+    const submitted = submissionByOrder.get(row.id);
+    const design = submitted ? parseDesign(submitted.design) : null;
+    if (submitted && !design) throw new Error("Could not read a submitted card design.");
+    let printCard = personalCard ? toCard(personalCard, profileOrigin) : null;
+    if (design && submitted) {
+      const [, backgroundColor, textColor, accentColor] = palettes[design.palette];
+      printCard = {
+        id: printCard?.id ?? row.id, profileSlug: printCard?.profileSlug ?? "printed-card",
+        profileUrl: printCard?.profileUrl ?? "", published: printCard?.published ?? false,
+        name: design.name, role: design.role, company: design.company,
+        submittedPrint: {
+          design,
+          photo: submitted.photo_path ? { url: assetUrls.get(submitted.photo_path) ?? null } : null,
+          logo: submitted.logo_path ? { url: assetUrls.get(submitted.logo_path) ?? null } : null,
+        },
+        cardDesign: {
+          template: "classic", backgroundColor, textColor, accentColor,
+          finish: "", logoUrl: null, showQrOnBack: Boolean(printCard?.profileUrl),
+        },
+      };
+    }
     return {
       ...fulfillmentFromRow({ ...row, fulfillment_notes: noteByOrder.get(row.id) }),
       orderNumber: row.receipt_number, createdAt: row.created_at,
       customerName: row.shipping_name || buyer?.full_name || personalCard?.full_name || "Recipient unavailable",
       email: shipping?.email || buyer?.email || personalCard?.email || "",
       phone: shipping?.phone || "",
-      company: row.company_id ? teamById.get(row.company_id) ?? "" : personalCard?.company ?? "",
-      role: personalCard?.job_title ?? "",
+      company: row.company_id ? teamById.get(row.company_id) ?? "" : printCard?.company ?? "",
+      role: printCard?.role ?? "",
       planType: row.company_id ? "team" : row.tier, quantity: row.quantity,
       amountPaid: row.amount_total, currency: row.currency.toUpperCase(),
-      cards: row.company_id ? cardsByTeam.get(row.company_id) ?? [] : personalCard ? [toCard(personalCard, profileOrigin)] : [],
+      cards: row.company_id ? cardsByTeam.get(row.company_id) ?? [] : printCard ? [printCard] : [],
       shippingAddress: {
         line1: shipping?.line1 ?? "", line2: shipping?.line2 ?? "", city: shipping?.city ?? "",
         state: shipping?.state ?? "", postalCode: shipping?.postal_code ?? "", country: shipping?.country ?? "",
