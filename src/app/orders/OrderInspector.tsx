@@ -216,7 +216,9 @@ export function OrderInspector({ order, initialSection, copied, copy, close, not
                 </select>
               </label>
             )}
-            {!card ? <p className={ui.fieldHelp}>A card profile needs to be created before printing or encoding this order.</p> : <>
+            {order.printDesignUnavailable ? (
+              <p className={ui.fieldError} role="alert">The customer’s submitted artwork is unavailable. Check the saved design before printing this order.</p>
+            ) : !card ? <p className={ui.fieldHelp}>A card profile needs to be created before printing or encoding this order.</p> : <>
             <div className={ui.previewTools}>
               <button type="button" aria-pressed={guides} className={ui.outline} onClick={() => setGuides(!guides)}>
                 <Layers size={15} /> {guides ? "Hide guides" : "Show bleed & safe zone"}

@@ -121,8 +121,9 @@ export async function loadOrders() {
     const shipping = row.shipping_address;
     const submitted = submissionByOrder.get(row.id);
     const design = submitted ? parseDesign(submitted.design) : null;
-    if (submitted && !design) throw new Error("Could not read a submitted card design.");
-    let printCard = personalCard ? toCard(personalCard, profileOrigin) : null;
+    const printDesignUnavailable = Boolean(submitted && !design);
+    // Keep the order visible and withhold the default artwork when an actual submission cannot be read.
+    let printCard = personalCard && !printDesignUnavailable ? toCard(personalCard, profileOrigin) : null;
     if (design && submitted) {
       const [, backgroundColor, textColor, accentColor] = palettes[design.palette];
       printCard = {
@@ -150,6 +151,7 @@ export async function loadOrders() {
       role: printCard?.role ?? "",
       planType: row.company_id ? "team" : row.tier, quantity: row.quantity,
       amountPaid: row.amount_total, currency: row.currency.toUpperCase(),
+      printDesignUnavailable,
       cards: row.company_id ? cardsByTeam.get(row.company_id) ?? [] : printCard ? [printCard] : [],
       shippingAddress: {
         line1: shipping?.line1 ?? "", line2: shipping?.line2 ?? "", city: shipping?.city ?? "",

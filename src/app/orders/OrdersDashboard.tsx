@@ -156,7 +156,7 @@ export function OrdersDashboard({ today, initialOrders, canSave, siteUrl, signOu
 
   async function bulkUpdate(action: "printed" | "shipped") {
     const eligible = selectedOrders.filter((order) => action === "printed"
-      ? (order.status === "new" || order.status === "printing") && !order.cardPrinted
+      ? !order.printDesignUnavailable && (order.status === "new" || order.status === "printing") && !order.cardPrinted
       : order.status === "encoded");
     if (!eligible.length) {
       notify(action === "shipped" ? "Select an encoded order to mark it shipped." : "No selected orders are awaiting print.", true);
@@ -358,7 +358,7 @@ export function OrdersDashboard({ today, initialOrders, canSave, siteUrl, signOu
                               </button>
                               {card.submittedPrint && <span className={ui.secondary}>Customer design</span>}
                             </div>
-                          ) : <span className={ui.secondary}>{order.cards.length ? order.cards.length + " profiles" : "No card yet"}</span>}
+                          ) : <span className={ui.secondary}>{order.printDesignUnavailable ? "Design unavailable" : order.cards.length ? order.cards.length + " profiles" : "No card yet"}</span>}
                         </td>
                         <td>
                           {card?.profileUrl ? (

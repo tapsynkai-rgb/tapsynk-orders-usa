@@ -18,6 +18,7 @@ export interface Order {
   amountPaid: number;
   currency: Currency;
   cards: OrderCard[];
+  printDesignUnavailable?: boolean;
   version: number;
   shippingAddress: {
     line1: string;

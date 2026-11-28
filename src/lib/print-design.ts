@@ -6,7 +6,33 @@ export const fonts = {
   clean: "Modern", bold: "Bold", classic: "Serif",
   typewriter: "Typewriter", narrow: "Condensed", soft: "Rounded",
 } as const;
-export const palettes = {
+const darkInk = "#111827";
+const lightInk = "#FFFFFF";
+
+export const solidColors = {
+  white: ["White", "#FFFFFF", darkInk, darkInk],
+  ivory: ["Ivory", "#FFF6E5", darkInk, darkInk],
+  sand: ["Sand", "#D7B587", darkInk, darkInk],
+  slate: ["Slate", "#556379", lightInk, lightInk],
+  charcoal: ["Charcoal", "#292D34", lightInk, lightInk],
+  black: ["Black", "#111111", lightInk, lightInk],
+  sky: ["Sky blue", "#BDE6FA", darkInk, darkInk],
+  cobalt: ["Cobalt", "#214EE8", lightInk, lightInk],
+  navy: ["Navy", "#102B56", lightInk, lightInk],
+  mint: ["Mint", "#BCEBD7", darkInk, darkInk],
+  emerald: ["Emerald", "#07743F", lightInk, lightInk],
+  forest: ["Forest", "#174234", lightInk, lightInk],
+  peach: ["Peach", "#FFD6BA", darkInk, darkInk],
+  tangerine: ["Tangerine", "#FF9A43", darkInk, darkInk],
+  coral: ["Coral", "#FA887B", darkInk, darkInk],
+  crimson: ["Crimson", "#AE1839", lightInk, lightInk],
+  blush: ["Blush", "#F8D2E6", darkInk, darkInk],
+  lilac: ["Lilac", "#DFD2FA", darkInk, darkInk],
+  plum: ["Plum", "#592E71", lightInk, lightInk],
+  gold: ["Gold", "#F5CC63", darkInk, darkInk],
+} as const;
+
+export const pairedColors = {
   paper: ["Porcelain", "#F8F5ED", "#282038", "#5C496C"],
   midnight: ["Midnight", "#17182B", "#FFFFFF", "#C7B8FC"],
   lake: ["Lake", "#D8F0F7", "#113C44", "#225B68"],
@@ -15,7 +41,15 @@ export const palettes = {
   violet: ["Violet", "#E9DDFB", "#412355", "#684388"],
   ruby: ["Ruby", "#831B38", "#FFF7ED", "#FFD2D5"],
   ink: ["Ink", "#242321", "#FCF8EF", "#D9C3A3"],
+  coast: ["Coast", "#E1F3EC", "#163D55", "#296858"],
+  rosewood: ["Rosewood", "#FBE4EB", "#6C2243", "#783258"],
+  saffron: ["Saffron", "#FFF0C2", "#603606", "#74441A"],
+  indigo: ["Indigo", "#E3E8FF", "#22285D", "#45427E"],
+  spruce: ["Spruce", "#15392F", "#F0FCEB", "#BFE6AB"],
+  oxford: ["Oxford", "#152A49", "#FFFFFF", "#A8D8FF"],
 } as const;
+export const palettes = { ...solidColors, ...pairedColors };
+
 export const patterns = { plain: "Solid", grids: "Grid", dots: "Dots", rays: "Diagonal", arcs: "Orbits", lines: "Waves" } as const;
 export const printBucket = "order-print-assets";
 export const maxImageBytes = 2_000_000;
